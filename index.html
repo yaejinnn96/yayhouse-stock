@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>YAYHOUSE Stock</title>
+<meta name="claude:search" content="Mobile-friendly café stock counting page for YAYHOUSE. Staff filter by storage location, enter counts and minimum levels, and each edit stamps a last-checked date. Includes a to-order list.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f4f4f">
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mute:#777;--line:#e4e0d6;--accent:#2f4f4f;--low:#c0392b;--lowbg:#fdeceb;--warn:#b7791f;--ok:#2e7d32}
+@media(prefers-color-scheme:dark){:root{--bg:#161a1a;--card:#1f2525;--ink:#eee;--mute:#9aa;--line:#323a3a;--accent:#7fb3b3;--low:#ff8a80;--lowbg:#3a2220;--warn:#e0b050;--ok:#7bc47f}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:16px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:#2f4f4f;color:#fff;padding:12px 14px 8px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px;display:flex;justify-content:space-between;align-items:center}
+#status{font-size:12px;font-weight:400;opacity:.9}
+.tabs{display:flex;gap:6px;margin-top:8px}
+.tabs button{flex:1;padding:8px;border:0;border-radius:8px;background:rgba(255,255,255,.15);color:#fff;font-size:15px}
+.tabs button.on{background:#fff;color:#2f4f4f;font-weight:600}
+.bar{padding:10px 14px 0}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.chip{flex:none;padding:7px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14px}
+.chip.on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.row2{display:flex;gap:8px}
+input.s,select{flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;min-width:0}
+main{padding:6px 14px 60px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:16px 0 6px}
+.item{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.item.low{border-left-color:var(--low);background:var(--lowbg)}
+.item.ok{border-left-color:var(--ok)}
+.info{flex:1;min-width:0}
+.name{font-weight:600}
+.meta{font-size:12px;color:var(--mute)}
+.meta.stale{color:var(--warn)}
+.ctl{display:flex;align-items:center;gap:4px}
+.ctl button{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px}
+.ctl input{width:54px;height:38px;text-align:center;font-size:17px;border-radius:8px;border:1px solid var(--line);background:#fff9e5;color:#222}
+.min{display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--mute)}
+.min input{width:44px;height:28px;text-align:center;font-size:14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.empty{text-align:center;color:var(--mute);padding:30px 0}
+.btn{padding:10px 14px;border-radius:8px;border:0;background:var(--accent);color:var(--bg);font-size:15px;margin:6px 6px 0 0}
+.banner{background:#fff3cd;color:#664d03;padding:8px 14px;font-size:13px}
+.need{font-weight:700;color:var(--low);font-size:18px;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>YAYHOUSE Stock <span id="status"></span></h1>
+  <div class="tabs"><button id="t1" class="on">Count</button><button id="t2">To order</button></div>
+</header>
+<div id="banner" class="banner" hidden></div>
+<div class="bar" id="bar">
+  <div class="chips" id="chips"></div>
+  <div class="row2"><input class="s" id="q" type="search" placeholder="Search items…"><select id="cat"></select></div>
+</div>
+<main id="main"></main>
+<script>
+// ====== SETTINGS ======
+// Paste your Google Apps Script web app URL here to share edits between everyone's phones.
+// Leave empty = "local mode" (edits are saved on this device only).
+const API_URL = "";
+// =======================
+const DEFAULT = [["Storage room","Takeaway","6oz cups",3],["Storage room","Takeaway","6oz lids",6],["Storage room","Takeaway","10oz cups",4],["Storage room","Takeaway","10oz lids",4],["Storage room","Takeaway","Large plastic cups",12],["Storage room","Takeaway","Large plastic lids",null],["Storage room","Takeaway","Thick straws",5],["Storage room","Takeaway","2-cup carriers",2],["Storage room","Takeaway","Large takeaway boxes",3],["Storage room","Takeaway","Small takeaway boxes",null],["Storage room","Takeaway","Large takeaway bags",2],["Storage room","Takeaway","Small takeaway bags",null],["Storage room","Takeaway","Wooden forks",2],["Storage room","Takeaway","Napkins",6],["Storage room","Ingredients","White sugar",null],["Storage room","Ingredients","Brown sugar",null],["Storage room","Retail snacks","Torres crisps",null],["Storage room","Retail snacks","Mr. Filbert’s",null],["Storage room","Cleaning","Febreze",5],["Storage room","Cleaning","Gloves",3],["Storage room","Cleaning","Blue cloths",null],["Storage room","Operational","Receipt paper",null],["Under the till","Takeaway","6oz cups",12],["Under the till","Takeaway","6oz lids",11],["Under the till","Takeaway","10oz cups",29],["Under the till","Takeaway","10oz lids",10],["Under the till","Takeaway","Iced cups",28],["Under the till","Takeaway","Iced cup lids",13],["Under the till","Cleaning","Blue roll",3],["Trolley / retail shelves","Takeaway","Thick straws",7],["Trolley / retail shelves","Takeaway","Paper straws",8],["Trolley / retail shelves","Takeaway","Napkins",3],["Trolley / retail shelves","Takeaway","2-cup carriers",2],["Trolley / retail shelves","Takeaway","Cup sleeves",2],["Red cabinet","Takeaway","Stirrers",1],["Red cabinet","Takeaway","Wooden forks",null],["Red cabinet","Takeaway","Wooden spoons",null],["Red cabinet","Takeaway","Wooden knives",null],["Red cabinet","Ingredients","Brown sugar",null],["Red cabinet","Ingredients","White sugar",null],["Shelves","Syrups","Vanilla syrup",2],["Shelves","Syrups","Caramel syrup",2],["Shelves","Syrups","Hazelnut syrup",1],["Shelves","Syrups","Sugar-free vanilla syrup",1],["Shelves","Sauces","Chocolate sauce",1],["Shelves","Ingredients","Condensed milk",4],["Shelves","Ingredients","Strawberry jam",2],["Shelves","Ingredients","Roasted pepper",2],["Shelves","Ingredients","Olive oil",1],["Milk","Milk","Oat milk",2],["Milk","Milk","Almond milk",1],["Milk","Milk","Coconut milk",1],["Display fridge","Drinks","Pip apple juice",2],["Display fridge","Drinks","Pip orange juice",6],["Display fridge","Drinks","Pip berry juice",4],["Display fridge","Drinks","Still water",2],["Yae Jin’s home","Takeaway","Iced cup lids",null],["Yae Jin’s home","Takeaway","10oz cup lids",null]];
+const LS = "yayhouse-stock-v1", KEYLS = "yayhouse-pin";
+let items = DEFAULT.map((r,i)=>({id:i,loc:r[0],cat:r[1],item:r[2],qty:r[3],min:null,ts:null}));
+let tab=1, loc="All", cat="All", q="";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmt(ts){
+  if(!ts) return "Not checked yet";
+  const d=new Date(ts), n=new Date(), hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  if(d.toDateString()===n.toDateString()) return "Checked today, "+hm;
+  return "Checked "+d.getDate()+" "+MON[d.getMonth()]+(d.getFullYear()!==n.getFullYear()?" "+d.getFullYear():"")+", "+hm;
+}
+const stale=ts=>!ts||Date.now()-ts>7*864e5;
+const isLow=i=>i.min!=null&&i.qty!=null&&i.qty<i.min;
+function setStatus(t){$("status").textContent=t}
+// ---------- storage ----------
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}}
+async function api(method,body){
+  const key=localStorage.getItem(KEYLS)||"";
+  const opt=method==="POST"?{method:"POST",body:JSON.stringify({...body,key})}:{};
+  const url=API_URL+(method==="GET"?"?key="+encodeURIComponent(key):"");
+  const r=await fetch(url,opt); const j=await r.json();
+  if(j.error==="auth"){const p=prompt("Enter the staff PIN");if(p){localStorage.setItem(KEYLS,p);return api(method,body)}throw new Error("PIN needed")}
+  return j;
+}
+const pending={};
+function commit(it){
+  it.ts=Date.now(); // date checked updates on every edit
+  if(!API_URL){saveLocal();setStatus("Saved on this device");return}
+  clearTimeout(pending[it.id]); setStatus("Saving…");
+  pending[it.id]=setTimeout(async()=>{
+    try{const j=await api("POST",{row:it.id+2,qty:it.qty,min:it.min});if(j.ts)it.ts=j.ts;setStatus("Saved ✓");draw()}
+    catch(e){setStatus("⚠ Not saved")}
+  },600);
+}
+async function load(){
+  if(!API_URL){
+    try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.length)items=s}catch(e){}
+    $("banner").hidden=false;$("banner").textContent="Local mode: counts are saved on this device only. Connect the Google Sheet (see README) to share between staff.";
+    setStatus("Local mode");return;
+  }
+  setStatus("Loading…");
+  try{const j=await api("GET");items=j.rows.map((r,i)=>({id:i,...r}));setStatus("Live ✓")}
+  catch(e){setStatus("⚠ Offline")}
+}
+// ---------- UI ----------
+function filtered(){
+  const s=q.trim().toLowerCase();
+  return items.filter(i=>(loc==="All"||i.loc===loc)&&(cat==="All"||i.cat===cat)&&(!s||i.item.toLowerCase().includes(s)));
+}
+function chips(){
+  const locs=["All",...new Set(items.map(i=>i.loc))];
+  $("chips").innerHTML=locs.map(l=>`<button class="chip${l===loc?" on":""}" data-l="${esc(l)}">${esc(l)}</button>`).join("");
+  const cats=["All",...new Set(items.map(i=>i.cat))];
+  $("cat").innerHTML=cats.map(c=>`<option value="${esc(c)}"${c===cat?" selected":""}>${c==="All"?"All categories":esc(c)}</option>`).join("");
+}
+function card(i){
+  const cls=isLow(i)?"low":(i.qty!=null&&i.min!=null?"ok":"");
+  return `<div class="item ${cls}" data-id="${i.id}">
+   <div class="info"><div class="name">${esc(i.item)}</div>
+   <div class="meta">${esc(i.cat)}${loc==="All"?" · "+esc(i.loc):""}</div>
+   <div class="meta${stale(i.ts)?" stale":""}">${fmt(i.ts)}</div></div>
+   <div class="min">Min<input inputmode="numeric" data-f="min" value="${i.min??""}" placeholder="–"></div>
+   <div class="ctl"><button data-a="-">−</button><input inputmode="numeric" data-f="qty" value="${i.qty??""}" placeholder="–"><button data-a="+">+</button></div></div>`;
+}
+function draw(){
+  const m=$("main"); $("bar").hidden=false;
+  if(tab===1){
+    const list=filtered(); if(!list.length){m.innerHTML='<div class="empty">No items found</div>';return}
+    let h="",last=null;
+    list.forEach(i=>{if(loc==="All"&&i.loc!==last){h+=`<h2>${esc(i.loc)}</h2>`;last=i.loc}h+=card(i)});
+    m.innerHTML=h;
+  }else{
+    const need=filtered().filter(isLow), unc=items.filter(i=>i.qty==null).length, nomin=items.filter(i=>i.min==null).length;
+    let h="";
+    if(!need.length)h+='<div class="empty">Nothing below minimum 🎉</div>';
+    const by={};need.forEach(i=>(by[i.cat]=by[i.cat]||[]).push(i));
+    Object.keys(by).forEach(c=>{h+=`<h2>${esc(c)}</h2>`;by[c].forEach(i=>{h+=`<div class="item low"><div class="info"><div class="name">${esc(i.item)}</div><div class="meta">${esc(i.loc)} · have ${i.qty}, min ${i.min}</div></div><div class="need">+${i.min-i.qty}</div></div>`})});
+    h+=`<p class="meta">${unc} items not counted yet · ${nomin} items have no minimum set</p>`;
+    h+=`<button class="btn" id="copy">Copy order list</button><button class="btn" id="csv">Download CSV</button>`;
+    m.innerHTML=h;
+  }
+}
+function setVal(it,f,v){
+  v=String(v).trim();const n=v===""?null:Math.max(0,Math.floor(Number(v)));
+  it[f]=(n!==null&&isNaN(n))?null:n;commit(it);
+}
+$("main").addEventListener("click",e=>{
+  const a=e.target.dataset.a;
+  if(a){const el=e.target.closest(".item"),it=items[el.dataset.id];
+    it.qty=Math.max(0,(it.qty||0)+(a==="+"?1:-1));commit(it);
+    el.querySelector('[data-f="qty"]').value=it.qty;refreshCard(el,it);return}
+  if(e.target.id==="copy"){
+    const t=items.filter(isLow).map(i=>`${i.item} (${i.loc}): order ${i.min-i.qty}`).join("\n");
+    (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>setStatus("Copied ✓"),()=>prompt("Copy this:",t));
+  }
+  if(e.target.id==="csv"){
+    const c=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+    const t="Location,Category,Item,Current stock,Minimum stock,Last checked\n"+items.map(i=>[i.loc,i.cat,i.item,i.qty,i.min,i.ts?new Date(i.ts).toISOString():""].map(c).join(",")).join("\n");
+    const a=document.createElement("a");a.href="data:text/csv;charset=utf-8,"+encodeURIComponent(t);a.download="yayhouse-stock.csv";a.click();
+  }
+});
+$("main").addEventListener("change",e=>{
+  const f=e.target.dataset.f;if(!f)return;
+  const el=e.target.closest(".item"),it=items[el.dataset.id];
+  setVal(it,f,e.target.value);refreshCard(el,it);
+});
+function refreshCard(el,it){
+  el.className="item "+(isLow(it)?"low":(it.qty!=null&&it.min!=null?"ok":""));
+  const m=el.querySelectorAll(".meta");const t=m[m.length-1];t.className="meta"+(stale(it.ts)?" stale":"");t.textContent=fmt(it.ts);
+}
+$("chips").addEventListener("click",e=>{if(e.target.dataset.l){loc=e.target.dataset.l;chips();draw()}});
+$("cat").addEventListener("change",e=>{cat=e.target.value;draw()});
+$("q").addEventListener("input",e=>{q=e.target.value;draw()});
+$("t1").onclick=()=>{tab=1;$("t1").className="on";$("t2").className="";draw()};
+$("t2").onclick=()=>{tab=2;$("t2").className="on";$("t1").className="";draw()};
+load().then(()=>{chips();draw()});
+</script>
+</body>
+</html>
